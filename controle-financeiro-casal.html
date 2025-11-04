@@ -1,0 +1,325 @@
+<!-- Controle Financeiro de Casal
+     Arquivo: index.html
+     Descrição: App web single-file para controle de compras da casa (Giovana D'avila e Igor Ribeiro)
+     Funcionalidades: adicionar/editar/excluir itens, salvar em localStorage, exportar/importar JSON, responsivo.
+-->
+
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Controle Financeiro - Giovana & Igor</title>
+  <meta name="description" content="Controle financeiro simples para compartilhar entre casal - Giovana D'avila & Igor Ribeiro" />
+
+  <!-- Tailwind Play CDN (rápido para protótipos e single-file) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = {theme: {extend: {}}}</script>
+
+  <!-- Lucide icons (CDN) -->
+  <script src="https://unpkg.com/lucide@0.263.0/dist/lucide.js"></script>
+
+  <style>
+    /* Pequenos ajustes visuais */
+    .card { background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(250,250,255,0.9)); }
+    .shadow-soft { box-shadow: 0 6px 18px rgba(16,24,40,0.06); }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-sky-50 via-white to-rose-50 min-h-screen font-sans">
+  <div class="max-w-5xl mx-auto p-6">
+    <header class="mb-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-2xl font-semibold text-slate-800">Controle Financeiro da Casa</h1>
+          <p class="text-sm text-slate-600">Giovana D'avila & Igor Ribeiro — acompanhem as compras e parcelas.</p>
+        </div>
+        <div class="text-right">
+          <div class="text-xs text-slate-500">Salvar localmente no navegador</div>
+          <div class="text-xs text-slate-500">Exportar/Importar JSON para compartilhar</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Formulário de adição -->
+    <section class="card shadow-soft rounded-2xl p-4 mb-6">
+      <form id="formAdd" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input id="inputName" type="text" placeholder="Nome do item (ex: Sofá)" class="p-2 rounded-md border" required />
+          <input id="inputCategory" type="text" placeholder="Categoria (Móveis, Eletrodomésticos...)" class="p-2 rounded-md border" value="Móveis" />
+          <input id="inputTotal" type="number" step="0.01" min="0" placeholder="Valor total (R$)" class="p-2 rounded-md border" required />
+          <input id="inputEntry" type="number" step="0.01" min="0" placeholder="Entrada (R$)" class="p-2 rounded-md border" />
+          <input id="inputInstallments" type="number" min="1" placeholder="Nº total parcelas" class="p-2 rounded-md border" value="1" />
+          <input id="inputPaid" type="number" min="0" placeholder="Parcelas pagas" class="p-2 rounded-md border" value="0" />
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <select id="inputOwner" class="p-2 rounded-md border">
+            <option value="Giovana D'avila">Giovana D'avila</option>
+            <option value="Igor Ribeiro">Igor Ribeiro</option>
+          </select>
+
+          <input id="inputDate" type="date" class="p-2 rounded-md border" />
+
+          <textarea id="inputNote" rows="3" placeholder="Observações" class="p-2 rounded-md border"></textarea>
+
+          <div class="flex gap-2">
+            <button type="submit" class="flex-1 p-2 rounded-lg bg-emerald-500 text-white font-medium">Adicionar</button>
+            <button id="btnClear" type="button" class="p-2 rounded-lg bg-white border">Limpar</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Painel de ações -->
+    <div class="flex flex-col md:flex-row gap-4 mb-6">
+      <div class="flex-1 card p-4 rounded-2xl shadow-soft">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-sm text-slate-500">Total registrado</div>
+            <div id="summaryTotal" class="text-xl font-semibold text-slate-800">R$ 0,00</div>
+          </div>
+          <div>
+            <div class="text-sm text-slate-500">Falta pagar</div>
+            <div id="summaryRemaining" class="text-xl font-semibold text-rose-600">R$ 0,00</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="w-full md:w-80 card p-4 rounded-2xl shadow-soft flex flex-col gap-3">
+        <div class="flex gap-2">
+          <button id="btnExport" class="flex-1 p-2 rounded-lg bg-sky-500 text-white">Exportar JSON</button>
+          <label class="flex items-center p-2 rounded-lg bg-white border cursor-pointer flex-1 text-center">
+            <input id="fileInput" type="file" accept="application/json" class="hidden" />
+            Importar JSON
+          </label>
+        </div>
+
+        <div class="text-xs text-slate-500">Dica: use Exportar para enviar ao outro e Importar para carregar as mudanças.</div>
+      </div>
+    </div>
+
+    <!-- Lista de itens -->
+    <section class="card rounded-2xl p-4 shadow-soft">
+      <div class="overflow-x-auto">
+        <table class="w-full table-auto text-sm">
+          <thead>
+            <tr class="text-left text-slate-600">
+              <th class="p-2">Item</th>
+              <th class="p-2">Categoria</th>
+              <th class="p-2">Valor</th>
+              <th class="p-2">Entrada</th>
+              <th class="p-2">Parcelas</th>
+              <th class="p-2">Pagas</th>
+              <th class="p-2">Restam</th>
+              <th class="p-2">Responsável</th>
+              <th class="p-2">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyItems"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="mt-6 text-xs text-slate-500">Feito para vocês • Salvo localmente no navegador (LocalStorage). Use Exportar/Importar para sincronizar entre dispositivos.</footer>
+  </div>
+
+  <script>
+    // Chave LocalStorage
+    const LS_KEY = 'controle_finance_casal_v1_Giovana_Igor';
+
+    // Estado
+    let items = [];
+
+    // Elementos
+    const form = document.getElementById('formAdd');
+    const inputName = document.getElementById('inputName');
+    const inputCategory = document.getElementById('inputCategory');
+    const inputTotal = document.getElementById('inputTotal');
+    const inputEntry = document.getElementById('inputEntry');
+    const inputInstallments = document.getElementById('inputInstallments');
+    const inputPaid = document.getElementById('inputPaid');
+    const inputOwner = document.getElementById('inputOwner');
+    const inputDate = document.getElementById('inputDate');
+    const inputNote = document.getElementById('inputNote');
+    const tbody = document.getElementById('tbodyItems');
+    const summaryTotal = document.getElementById('summaryTotal');
+    const summaryRemaining = document.getElementById('summaryRemaining');
+    const btnExport = document.getElementById('btnExport');
+    const fileInput = document.getElementById('fileInput');
+    const btnClear = document.getElementById('btnClear');
+
+    // Util helpers
+    const money = (v) => {
+      const n = Number(v) || 0;
+      return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    const save = () => localStorage.setItem(LS_KEY, JSON.stringify(items));
+    const load = () => JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+
+    // Cálculo parcelas restantes e valor restante
+    function remainingAmount(item) {
+      const total = Number(item.total) || 0;
+      const entry = Number(item.entry) || 0;
+      const installments = Math.max(1, Number(item.installments) || 1);
+      const paid = Math.max(0, Number(item.paid) || 0);
+      const per = (total - entry) / installments;
+      const leftInstallments = Math.max(0, installments - paid);
+      const remaining = per * leftInstallments;
+      return { leftInstallments, remaining, per };
+    }
+
+    // Render
+    function render() {
+      tbody.innerHTML = '';
+      let totalSum = 0;
+      let remainingSum = 0;
+
+      items.forEach((it, idx) => {
+        const r = remainingAmount(it);
+        totalSum += Number(it.total) || 0;
+        remainingSum += r.remaining;
+
+        const tr = document.createElement('tr');
+        tr.className = 'align-top border-t';
+        tr.innerHTML = `
+          <td class="p-2 align-top">
+            <div class="font-medium">${escapeHtml(it.name)}</div>
+            <div class="text-xs text-slate-500">${it.note ? escapeHtml(it.note) : ''}</div>
+          </td>
+          <td class="p-2 align-top">${escapeHtml(it.category)}</td>
+          <td class="p-2 align-top">${money(it.total)}</td>
+          <td class="p-2 align-top">${money(it.entry)}</td>
+          <td class="p-2 align-top">${it.installments}</td>
+          <td class="p-2 align-top">${it.paid}</td>
+          <td class="p-2 align-top">${r.leftInstallments} (${money(r.remaining)})</td>
+          <td class="p-2 align-top">${escapeHtml(it.owner)}<div class="text-xs text-slate-400">${it.date || ''}</div></td>
+          <td class="p-2 align-top">
+            <div class="flex gap-2">
+              <button data-idx="${idx}" class="btn-edit p-1 rounded-md border text-xs">Editar</button>
+              <button data-idx="${idx}" class="btn-pay p-1 rounded-md bg-emerald-100 text-emerald-700 text-xs">+Pagar</button>
+              <button data-idx="${idx}" class="btn-delete p-1 rounded-md bg-rose-100 text-rose-700 text-xs">Excluir</button>
+            </div>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+
+      summaryTotal.textContent = money(totalSum);
+      summaryRemaining.textContent = money(remainingSum);
+
+      // adiciona listeners nos botões gerados
+      document.querySelectorAll('.btn-delete').forEach(b => b.onclick = (e) => {
+        const i = Number(e.currentTarget.dataset.idx);
+        if (confirm('Excluir este item?')) { items.splice(i,1); save(); render(); }
+      });
+
+      document.querySelectorAll('.btn-pay').forEach(b => b.onclick = (e) => {
+        const i = Number(e.currentTarget.dataset.idx);
+        items[i].paid = Math.min(Number(items[i].installments), Number(items[i].paid) + 1);
+        save(); render();
+      });
+
+      document.querySelectorAll('.btn-edit').forEach(b => b.onclick = (e) => {
+        const i = Number(e.currentTarget.dataset.idx);
+        loadToForm(i);
+      });
+    }
+
+    function loadToForm(i) {
+      const it = items[i];
+      inputName.value = it.name;
+      inputCategory.value = it.category;
+      inputTotal.value = it.total;
+      inputEntry.value = it.entry;
+      inputInstallments.value = it.installments;
+      inputPaid.value = it.paid;
+      inputOwner.value = it.owner;
+      inputDate.value = it.date || '';
+      inputNote.value = it.note || '';
+
+      // remover item original (edição)
+      items.splice(i,1);
+      save(); render();
+    }
+
+    function escapeHtml(s){
+      if(!s) return '';
+      return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    }
+
+    // Submit form
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const newItem = {
+        name: inputName.value.trim() || 'Sem nome',
+        category: inputCategory.value.trim() || 'Outros',
+        total: Number(inputTotal.value) || 0,
+        entry: Number(inputEntry.value) || 0,
+        installments: Math.max(1, Number(inputInstallments.value) || 1),
+        paid: Math.max(0, Number(inputPaid.value) || 0),
+        owner: inputOwner.value,
+        date: inputDate.value || '',
+        note: inputNote.value || '',
+        id: Date.now() + Math.random().toString(36).slice(2,7),
+      };
+
+      items.push(newItem);
+      save();
+      render();
+      form.reset();
+      // manter proprietário padrão
+      inputOwner.value = 'Giovana D\'avila';
+      inputCategory.value = 'Móveis';
+    }
+
+    // Export JSON
+    btnExport.onclick = () => {
+      const data = JSON.stringify({ exportedAt: new Date().toISOString(), items }, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'controle-finance-casal.json';
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    }
+
+    // Import JSON
+    fileInput.onchange = (e) => {
+      const f = e.target.files[0];
+      if(!f) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try{
+          const parsed = JSON.parse(ev.target.result);
+          if(Array.isArray(parsed.items)){
+            // subtitui os dados atuais
+            if(confirm('Importar irá substituir os dados locais atuais. Continuar?')){
+              items = parsed.items;
+              save(); render();
+            }
+          } else if(Array.isArray(parsed)){
+            if(confirm('Arquivo JSON no formato antigo. Substituir dados?')){ items = parsed; save(); render(); }
+          } else {
+            alert('Formato inválido.');
+          }
+        } catch(err){ alert('Falha ao ler JSON: ' + err.message); }
+      }
+      reader.readAsText(f);
+      // limpa valor para permitir re-importar mesmo o mesmo arquivo
+      e.target.value = '';
+    }
+
+    // Limpar form
+    btnClear.onclick = () => { if(confirm('Limpar todos os dados locais?')){ items = []; save(); render(); } }
+
+    // Inicializa
+    (function init(){
+      try{ items = load(); }catch(e){ items = []; }
+      render();
+      // definir owner default (caso o form reset altere)
+      inputOwner.value = 'Giovana D\'avila';
+    })();
+  </script>
+</body>
+</html>
